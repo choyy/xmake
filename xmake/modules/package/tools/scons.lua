@@ -23,6 +23,7 @@ import("core.base.option")
 import("core.base.hashset")
 import("core.tool.toolchain")
 import("lib.detect.find_tool")
+import("private.utils.pkgconfig", {alias = "pkgconfig_utils"})
 
 -- get configs
 function _get_configs(package, configs)
@@ -93,7 +94,7 @@ function buildenvs(package, opt)
         end
     end
     envs.ACLOCAL_PATH    = path.joinenv(ACLOCAL_PATH)
-    envs.PKG_CONFIG_PATH = path.joinenv(PKG_CONFIG_PATH)
+    envs.PKG_CONFIG_PATH = pkgconfig_utils.format_path(PKG_CONFIG_PATH, pkgconfig_utils.get_plat(package))
     return envs
 end
 

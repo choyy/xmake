@@ -24,6 +24,7 @@ import("core.project.config")
 import("core.tool.toolchain")
 import("lib.detect.find_tool")
 import("private.utils.executable_path")
+import("private.utils.pkgconfig", {alias = "pkgconfig_utils"})
 import("private.utils.toolchain", {alias = "toolchain_utils"})
 
 -- get build directory
@@ -36,34 +37,6 @@ function _get_builddir(package, opt)
     else
         _g.builddir = _g.builddir or package:builddir()
         return _g.builddir
-    end
-end
-
--- get pkg-config, we need force to find it, because package install environments will be changed
-function _get_pkgconfig(package)
-    -- meson need fullpath pkgconfig
-    -- @see https://github.com/xmake-io/xmake/issues/5474
-    local dep = package:dep("pkgconf") or package:dep("pkg-config")
-    if dep then
-        local suffix = dep:is_plat("windows", "mingw") and ".exe" or ""
-        local pkgconf = path.join(dep:installdir("bin"), "pkgconf" .. suffix)
-        if os.isfile(pkgconf) then
-            return pkgconf
-        end
-        local pkgconfig = path.join(dep:installdir("bin"), "pkg-config" .. suffix)
-        if os.isfile(pkgconfig) then
-            return pkgconfig
-        end
-    end
-    if package:is_plat("windows") then
-        local pkgconf = find_tool("pkgconf", {force = true})
-        if pkgconf then
-            return pkgconf.program
-        end
-    end
-    local pkgconfig = find_tool("pkg-config", {force = true})
-    if pkgconfig then
-        return pkgconfig.program
     end
 end
 
@@ -270,7 +243,7 @@ function _get_configs_file(package, opt)
         if cmake then
             file:print("cmake=['%s']", executable_path(cmake.program))
         end
-        local pkgconfig = _get_pkgconfig(package)
+        local pkgconfig = pkgconfig_utils.get_program(package)
         if pkgconfig then
             file:print("pkgconfig=['%s']", executable_path(pkgconfig))
         end
@@ -516,10 +489,12 @@ function buildenvs(package, opt)
         envs.SHFLAGS   = table.concat(shflags, ' ')
         if package:is_plat("windows") then
             envs = os.joinenvs(envs, _get_msvc_runenvs(package))
-            local pkgconf = _get_pkgconfig(package)
-            if pkgconf then
-                envs.PKG_CONFIG = pkgconf
-            end
+        end
+    end
+    if pkgconfig_utils.is_windows(package) then
+        local pkgconfig = pkgconfig_utils.get_program(package)
+        if pkgconfig then
+            envs.PKG_CONFIG = pkgconfig
         end
     end
     local ACLOCAL_PATH = {}
@@ -564,7 +539,7 @@ function buildenvs(package, opt)
     envs.CMAKE_LIBRARY_PATH = path.joinenv(CMAKE_LIBRARY_PATH)
     envs.CMAKE_INCLUDE_PATH = path.joinenv(CMAKE_INCLUDE_PATH)
     envs.CMAKE_PREFIX_PATH  = path.joinenv(CMAKE_PREFIX_PATH)
-    envs.PKG_CONFIG_PATH    = path.joinenv(PKG_CONFIG_PATH)
+    envs.PKG_CONFIG_PATH    = pkgconfig_utils.format_path(PKG_CONFIG_PATH, pkgconfig_utils.get_plat(package))
     return envs
 end
 

@@ -26,6 +26,7 @@ import("core.tool.toolchain")
 import("core.cache.memcache")
 import("lib.detect.find_tool")
 import("devel.git")
+import("private.utils.pkgconfig", {alias = "pkgconfig_utils"})
 import("private.utils.toolchain", {alias = "toolchain_utils"})
 
 -- translate paths
@@ -40,20 +41,6 @@ function _translate_paths(paths)
             end
             return result
         end
-    end
-    return paths
-end
-
--- translate cygwin paths
-function _translate_cygwin_paths(paths)
-    if type(paths) == "string" then
-        return path.cygwin(paths)
-    elseif type(paths) == "table" then
-        local result = {}
-        for _, p in ipairs(paths) do
-            table.insert(result, path.cygwin(p))
-        end
-        return result
     end
     return paths
 end
@@ -604,15 +591,7 @@ function buildenvs(package, opt)
         end
     end
     envs.ACLOCAL_PATH = path.joinenv(ACLOCAL_PATH)
-    -- fix PKG_CONFIG_PATH for windows/msys2
-    -- @see https://github.com/xmake-io/xmake-repo/issues/3442
-    if package:is_plat("windows") then
-        -- pkg-config can only support for unix path and env separator on msys/cygwin
-        PKG_CONFIG_PATH = _translate_cygwin_paths(PKG_CONFIG_PATH)
-        envs.PKG_CONFIG_PATH = path.joinenv(PKG_CONFIG_PATH, ":")
-    else
-        envs.PKG_CONFIG_PATH = path.joinenv(PKG_CONFIG_PATH)
-    end
+    envs.PKG_CONFIG_PATH = pkgconfig_utils.format_path(PKG_CONFIG_PATH, pkgconfig_utils.get_plat(package))
     return envs
 end
 
@@ -640,7 +619,7 @@ function autogen_envs(package, opt)
         end
     end
     envs.ACLOCAL_PATH    = path.joinenv(ACLOCAL_PATH)
-    envs.PKG_CONFIG_PATH = path.joinenv(PKG_CONFIG_PATH)
+    envs.PKG_CONFIG_PATH = pkgconfig_utils.format_path(PKG_CONFIG_PATH, pkgconfig_utils.get_plat(package))
     return envs
 end
 

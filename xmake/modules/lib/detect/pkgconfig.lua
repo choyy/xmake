@@ -25,6 +25,7 @@ import("core.project.config")
 import("lib.detect.find_file")
 import("lib.detect.find_library")
 import("lib.detect.find_tool")
+import("private.utils.pkgconfig", {alias = "pkgconfig_utils"})
 
 -- get pkgconfig
 function _get_pkgconfig()
@@ -32,6 +33,14 @@ function _get_pkgconfig()
     if pkgconfig then
         return pkgconfig.program
     end
+end
+
+-- format PKG_CONFIG_PATH for the pkg-config runtime
+function _format_configdirs(configdirs)
+    if not configdirs then
+        return
+    end
+    return pkgconfig_utils.format_path(table.wrap(configdirs))
 end
 
 -- get version
@@ -54,7 +63,7 @@ function version(name, opt)
     local configdirs_old = os.getenv("PKG_CONFIG_PATH")
     local configdirs = table.wrap(opt.configdirs)
     if #configdirs > 0 then
-        os.setenv("PKG_CONFIG_PATH", table.unpack(configdirs))
+        os.setenv("PKG_CONFIG_PATH", _format_configdirs(configdirs))
     end
 
     -- get version
@@ -86,7 +95,7 @@ function variables(name, variables, opt)
     end
 
     local result = nil
-    local envs = {PKG_CONFIG_PATH = opt.configdirs}
+    local envs = {PKG_CONFIG_PATH = _format_configdirs(opt.configdirs)}
     if variables then
         for _, variable in ipairs(table.wrap(variables)) do
             local value = try { function ()
@@ -113,7 +122,7 @@ function pcfile(name, opt)
         return
     end
 
-    local envs = {PKG_CONFIG_PATH = opt.configdirs}
+    local envs = {PKG_CONFIG_PATH = _format_configdirs(opt.configdirs)}
     local result = try { function ()
         return os.iorunv(pkgconfig, {"--path", name}, {envs = envs})
     end }
@@ -146,7 +155,7 @@ function libinfo(name, opt)
     -- get cflags
     local found
     local result = {}
-    local envs = {PKG_CONFIG_PATH = opt.configdirs}
+    local envs = {PKG_CONFIG_PATH = _format_configdirs(opt.configdirs)}
     local cflags = try {function ()
         return os.iorunv(pkgconfig, {"--cflags", name}, {envs = envs})
     end, catch {function (errs)
