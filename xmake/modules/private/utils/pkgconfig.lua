@@ -38,55 +38,67 @@ function _find_program(dep)
     end
 end
 
--- get the runtime platform of a host tool
-function _get_host_tool_plat()
-    if is_subhost("msys", "cygwin") then
-        return os.subhost()
+-- get the runtime platform of the given pkg-config program
+--
+-- pkg-config from a dependency package uses the host package platform, but
+-- a system pkg-config may still be an msys2/cygwin program on windows.
+--
+function get_program_plat(program)
+    if not program or not is_host("windows") then
+        return os.host()
     end
-    return os.host()
-end
-
--- get the runtime platform of pkg-config, host packages use the subhost on msys/cygwin
-function get_plat(package)
-    local dep = _get_dep(package)
-    if dep then
-        return dep:plat()
+    local dir = path.directory(program)
+    if dir then
+        if os.isfile(path.join(dir, "cygwin1.dll")) then
+            return "cygwin"
+        end
+        if os.isfile(path.join(dir, "msys-2.0.dll")) or os.isfile(path.join(dir, "msys-1.0.dll")) then
+            return "msys"
+        end
     end
-    return _get_host_tool_plat()
+    local program_unix = program:gsub("\\", "/")
+    if program_unix:find("/usr/bin/", 1, true) then
+        return "msys"
+    end
+    if is_subhost("cygwin") and not program_unix:find("/mingw", 1, true) then
+        return "cygwin"
+    end
+    return "windows"
 end
 
--- is the pkg-config runtime a windows-family platform?
-function is_windows(package)
-    local plat = get_plat(package)
-    return plat == "windows" or plat == "mingw" or plat == "msys" or plat == "cygwin"
-end
-
--- get the pkg-config program
+-- get the pkg-config tool
 --
 -- we need force to find it, because package install environments will be changed
 -- meson needs the full path of pkg-config, otherwise it may find the msys2
 -- pkg-config from PATH instead of the package dependency
 -- @see https://github.com/xmake-io/xmake/issues/5474
 --
--- @return      the full path of pkg-config or nil
+-- @return      {program = ..., plat = ...} or nil
 --
-function get_program(package)
+function get_tool(package)
     local dep = _get_dep(package)
     if dep then
         local program = _find_program(dep)
         if program then
-            return program
+            return {program = program, plat = dep:plat()}
         end
     end
-    if package:is_plat("windows") then
+    local prefer_pkgconf = is_host("windows") or package:is_plat("windows")
+    if prefer_pkgconf then
         local pkgconf = find_tool("pkgconf", {force = true})
         if pkgconf then
-            return pkgconf.program
+            return {program = pkgconf.program, plat = get_program_plat(pkgconf.program)}
         end
     end
     local pkgconfig = find_tool("pkg-config", {force = true})
     if pkgconfig then
-        return pkgconfig.program
+        return {program = pkgconfig.program, plat = get_program_plat(pkgconfig.program)}
+    end
+    if not prefer_pkgconf then
+        local pkgconf = find_tool("pkgconf", {force = true})
+        if pkgconf then
+            return {program = pkgconf.program, plat = get_program_plat(pkgconf.program)}
+        end
     end
 end
 
@@ -98,12 +110,24 @@ end
 --
 function format_path(paths, plat)
     if not plat then
-        plat = _get_host_tool_plat()
+        plat = os.host()
     end
-    if plat == "msys" or plat == "cygwin" then
+    if plat == "msys" then
         local result = {}
         for _, p in ipairs(paths) do
             table.insert(result, path.cygwin(p))
+        end
+        return path.joinenv(result, ":")
+    elseif plat == "cygwin" then
+        local result = {}
+        for _, p in ipairs(paths) do
+            -- cygwin uses /cygdrive/<drive>/... by default
+            local p = path.cygwin(p)
+            local drive, rest = p:match("^/(%a)(/.*)$")
+            if drive then
+                p = "/cygdrive/" .. drive .. rest
+            end
+            table.insert(result, p)
         end
         return path.joinenv(result, ":")
     end

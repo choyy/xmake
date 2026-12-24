@@ -243,9 +243,9 @@ function _get_configs_file(package, opt)
         if cmake then
             file:print("cmake=['%s']", executable_path(cmake.program))
         end
-        local pkgconfig = pkgconfig_utils.get_program(package)
+        local pkgconfig = pkgconfig_utils.get_tool(package)
         if pkgconfig then
-            file:print("pkgconfig=['%s']", executable_path(pkgconfig))
+            file:print("pkgconfig=['%s']", executable_path(pkgconfig.program))
         end
         file:print("")
 
@@ -491,10 +491,11 @@ function buildenvs(package, opt)
             envs = os.joinenvs(envs, _get_msvc_runenvs(package))
         end
     end
-    if pkgconfig_utils.is_windows(package) then
-        local pkgconfig = pkgconfig_utils.get_program(package)
+    local pkgconfig
+    if is_host("windows") then
+        pkgconfig = pkgconfig_utils.get_tool(package)
         if pkgconfig then
-            envs.PKG_CONFIG = pkgconfig
+            envs.PKG_CONFIG = pkgconfig.program
         end
     end
     local ACLOCAL_PATH = {}
@@ -539,7 +540,7 @@ function buildenvs(package, opt)
     envs.CMAKE_LIBRARY_PATH = path.joinenv(CMAKE_LIBRARY_PATH)
     envs.CMAKE_INCLUDE_PATH = path.joinenv(CMAKE_INCLUDE_PATH)
     envs.CMAKE_PREFIX_PATH  = path.joinenv(CMAKE_PREFIX_PATH)
-    envs.PKG_CONFIG_PATH    = pkgconfig_utils.format_path(PKG_CONFIG_PATH, pkgconfig_utils.get_plat(package))
+    envs.PKG_CONFIG_PATH    = pkgconfig_utils.format_path(PKG_CONFIG_PATH, pkgconfig and pkgconfig.plat)
     return envs
 end
 

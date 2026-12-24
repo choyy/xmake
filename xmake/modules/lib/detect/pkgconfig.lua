@@ -36,11 +36,12 @@ function _get_pkgconfig()
 end
 
 -- format PKG_CONFIG_PATH for the pkg-config runtime
-function _format_configdirs(configdirs)
+function _format_configdirs(configdirs, program)
     if not configdirs then
         return
     end
-    return pkgconfig_utils.format_path(table.wrap(configdirs))
+    local plat = program and pkgconfig_utils.get_program_plat(program) or os.host()
+    return pkgconfig_utils.format_path(table.wrap(configdirs), plat)
 end
 
 -- get version
@@ -63,7 +64,7 @@ function version(name, opt)
     local configdirs_old = os.getenv("PKG_CONFIG_PATH")
     local configdirs = table.wrap(opt.configdirs)
     if #configdirs > 0 then
-        os.setenv("PKG_CONFIG_PATH", _format_configdirs(configdirs))
+        os.setenv("PKG_CONFIG_PATH", _format_configdirs(configdirs, pkgconfig))
     end
 
     -- get version
@@ -95,7 +96,7 @@ function variables(name, variables, opt)
     end
 
     local result = nil
-    local envs = {PKG_CONFIG_PATH = _format_configdirs(opt.configdirs)}
+    local envs = {PKG_CONFIG_PATH = _format_configdirs(opt.configdirs, pkgconfig)}
     if variables then
         for _, variable in ipairs(table.wrap(variables)) do
             local value = try { function ()
@@ -122,7 +123,7 @@ function pcfile(name, opt)
         return
     end
 
-    local envs = {PKG_CONFIG_PATH = _format_configdirs(opt.configdirs)}
+    local envs = {PKG_CONFIG_PATH = _format_configdirs(opt.configdirs, pkgconfig)}
     local result = try { function ()
         return os.iorunv(pkgconfig, {"--path", name}, {envs = envs})
     end }
@@ -155,7 +156,7 @@ function libinfo(name, opt)
     -- get cflags
     local found
     local result = {}
-    local envs = {PKG_CONFIG_PATH = _format_configdirs(opt.configdirs)}
+    local envs = {PKG_CONFIG_PATH = _format_configdirs(opt.configdirs, pkgconfig)}
     local cflags = try {function ()
         return os.iorunv(pkgconfig, {"--cflags", name}, {envs = envs})
     end, catch {function (errs)
@@ -217,4 +218,3 @@ function libinfo(name, opt)
     end
     return result
 end
-

@@ -591,7 +591,11 @@ function buildenvs(package, opt)
         end
     end
     envs.ACLOCAL_PATH = path.joinenv(ACLOCAL_PATH)
-    envs.PKG_CONFIG_PATH = pkgconfig_utils.format_path(PKG_CONFIG_PATH, pkgconfig_utils.get_plat(package))
+    local pkgconfig
+    if is_host("windows") and #PKG_CONFIG_PATH > 0 then
+        pkgconfig = pkgconfig_utils.get_tool(package)
+    end
+    envs.PKG_CONFIG_PATH = pkgconfig_utils.format_path(PKG_CONFIG_PATH, pkgconfig and pkgconfig.plat)
     return envs
 end
 
@@ -619,7 +623,11 @@ function autogen_envs(package, opt)
         end
     end
     envs.ACLOCAL_PATH    = path.joinenv(ACLOCAL_PATH)
-    envs.PKG_CONFIG_PATH = pkgconfig_utils.format_path(PKG_CONFIG_PATH, pkgconfig_utils.get_plat(package))
+    local pkgconfig
+    if is_host("windows") and #PKG_CONFIG_PATH > 0 then
+        pkgconfig = pkgconfig_utils.get_tool(package)
+    end
+    envs.PKG_CONFIG_PATH = pkgconfig_utils.format_path(PKG_CONFIG_PATH, pkgconfig and pkgconfig.plat)
     return envs
 end
 

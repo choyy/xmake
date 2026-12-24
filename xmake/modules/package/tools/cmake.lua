@@ -1023,11 +1023,11 @@ function buildenvs(package, opt)
         envs = _get_msvc_runenvs(package)
     end
 
-    -- we need to pass pkgconf for windows-family platforms
-    if pkgconfig_utils.is_windows(package) then
-        local pkgconfig = pkgconfig_utils.get_program(package)
+    local pkgconfig
+    if is_host("windows") then
+        pkgconfig = pkgconfig_utils.get_tool(package)
         if pkgconfig then
-            envs.PKG_CONFIG = pkgconfig
+            envs.PKG_CONFIG = pkgconfig.program
         end
     end
 
@@ -1061,7 +1061,7 @@ function buildenvs(package, opt)
     envs.CMAKE_LIBRARY_PATH = path.joinenv(CMAKE_LIBRARY_PATH)
     envs.CMAKE_INCLUDE_PATH = path.joinenv(CMAKE_INCLUDE_PATH)
     envs.CMAKE_PREFIX_PATH  = path.joinenv(CMAKE_PREFIX_PATH)
-    envs.PKG_CONFIG_PATH    = pkgconfig_utils.format_path(PKG_CONFIG_PATH, pkgconfig_utils.get_plat(package))
+    envs.PKG_CONFIG_PATH    = pkgconfig_utils.format_path(PKG_CONFIG_PATH, pkgconfig and pkgconfig.plat)
     return envs
 end
 
